@@ -133,6 +133,21 @@ ok('forward: unnamed sources stay weak', forward.claims.every(c => c.strength <=
 const barequote = api.readText('The note says "the figures were revised upward again" without naming anyone.');
 ok('unattributed quote noticed', barequote.unattributedQuotes >= 1, 'got ' + barequote.unattributedQuotes);
 
+// ---------- addresses inside the text ----------
+const withLink = api.readText('The ministry said in a statement that 1,240 cases were recorded in 2024. Details at https://sbi-kyc-verify.xyz/login.');
+eq('finds the address in the text', withLink.links.length, 1);
+eq('a failing address makes the text fail', withLink.tone, 'fail');
+ok('headline names the link problem', /link/i.test(withLink.headline), withLink.headline);
+ok('the link carries its own reading', withLink.links[0].checks.length > 0);
+
+const goodLink = api.readText('The report said in a statement that 1,240 cases were recorded. Source: https://www.who.int/news.');
+eq('a clean address does not fail the text', goodLink.badLinks, 0);
+
+eq('duplicate addresses collapse',
+   api.readText('See https://a.example/x and again https://a.example/x.').links.length, 1);
+eq('trailing punctuation is stripped',
+   api.readText('Source: https://a.example/x.').links[0].address, 'https://a.example/x');
+
 eq('empty text rejected', api.readText('  ').ok, false);
 eq('opinion has no assertions', api.readText('Coffee tastes better in the morning. I prefer the small cup.').total, 0);
 

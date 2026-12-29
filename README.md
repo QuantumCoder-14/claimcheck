@@ -84,3 +84,10 @@ anonymous sources outrank nothing but lose to named ones; and quote attribution.
 ## Licence
 
 MIT with Commons Clause. Copyright (c) 2026 Siddhant Neekhra. See [LICENSE.md](LICENSE.md).
+
+## What changed in 3.1
+
+Addresses inside a text are no longer ignored. Any `http(s)` link in the pasted text is run
+through the same seven-question reading as the link panel, listed under the claims with its own
+verdict, and a text that cites a failing address now fails as a whole. Duplicate addresses
+collapse and trailing punctuation is stripped.

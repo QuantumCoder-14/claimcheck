@@ -133,6 +133,7 @@
         <tbody id="claim-body"></tbody>
       </table>
       <div class="tally" id="tally"></div>
+      <div id="text-links"></div>
     </div>
   </section>
 
@@ -633,6 +634,17 @@
     return out.map(function (s) { return s.trim(); }).filter(Boolean);
   }
 
+  // Every http(s) address written in the text, deduplicated, in order.
+  function linksInText(text) {
+    var found = String(text || '').match(/https?:\/\/[^\s<>"'\)\]]+/gi) || [];
+    var seen = {}, out = [];
+    found.forEach(function (raw) {
+      var clean = raw.replace(/[.,;:!?]+$/, '');
+      if (!seen[clean]) { seen[clean] = true; out.push(clean); }
+    });
+    return out;
+  }
+
   function readText(raw) {
     var text = String(raw || '').replace(/\s+/g, ' ').trim();
     if (!text) return { ok: false, reason: 'Nothing entered.' };
@@ -675,9 +687,23 @@
     if (tone === PASS && absolutes) { headline = 'Sourced, but written in absolutes'; tone = WARN; }
     if (unattributedQuotes) { headline = 'A quotation with nobody named as saying it'; tone = tone === PASS ? WARN : tone; }
 
+    // The addresses inside the text get the same reading as the link panel.
+    var links = linksInText(text).map(function (address) {
+      var reading = readLink(address);
+      return { address: address, ok: reading.ok, tone: reading.tone, headline: reading.headline,
+               checks: reading.ok ? reading.checks : [], failed: reading.ok ? reading.failed : 0 };
+    });
+    var badLinks = links.filter(function (l) { return l.ok && l.tone === FAIL; });
+    if (badLinks.length) {
+      headline = badLinks.length === 1 ? 'The text cites a link that fails the address check'
+                                       : badLinks.length + ' of the links in this text fail the address check';
+      tone = FAIL;
+    }
+
     return { ok: true, claims: claims, byKind: byKind, headline: headline, tone: tone,
              strong: strong, weak: weak, nothing: nothing, absolutes: absolutes, hedged: hedged,
-             unattributedQuotes: unattributedQuotes, total: claims.length };
+             unattributedQuotes: unattributedQuotes, total: claims.length,
+             links: links, badLinks: badLinks.length };
   }
   // CORE>>
 
@@ -769,6 +795,19 @@
       'unsourced <b>' + result.nothing + '</b> &nbsp;·&nbsp; hedged <b>' + result.hedged + '</b> &nbsp;·&nbsp; ' +
       'absolutes <b>' + result.absolutes + '</b>' +
       (result.unattributedQuotes ? ' &nbsp;·&nbsp; unattributed quotes <b>' + result.unattributedQuotes + '</b>' : '');
+
+    var linkBox = $('text-links');
+    if (!result.links.length) {
+      linkBox.innerHTML = '';
+    } else {
+      linkBox.innerHTML = '<div class="byline" style="margin-top:22px">addresses found in the text</div>' +
+        result.links.map(function (link) {
+          var mark = link.ok ? (link.tone === 'fail' ? 'x' : link.tone === 'warn' ? '!' : 'ok') : '?';
+          var cls = link.ok ? (link.tone === 'fail' ? 'bad' : link.tone === 'warn' ? 'warn' : 'ok') : 'warn';
+          return '<div class="q"><dt><span class="g ' + cls + '">' + mark + '</span>' +
+            esc(link.address) + '</dt><dd>' + esc(link.ok ? link.headline : 'cannot be read') + '</dd></div>';
+        }).join('');
+    }
   }
 
   var LINKS = {
